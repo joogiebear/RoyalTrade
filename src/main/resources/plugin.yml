@@ -11,6 +11,8 @@ softdepend:
   - Vault
   - EconGuard
   - RoyalSkyblock
+  - EcoBits
+  - RoyalEconomy
 commands:
   trade:
     description: Trade with another player.
