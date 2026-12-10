@@ -1,3 +1,8 @@
+## 2026.50.1 - 2026-12-10
+
+### Features
+- report traded items to EconGuard as item transfers (`540f9c5`)
+
 ## 2026.50.0 - 2026-12-10
 
 ### Fixes
