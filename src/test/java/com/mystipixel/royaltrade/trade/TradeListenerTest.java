@@ -13,6 +13,7 @@ import com.mystipixel.royaltrade.data.Escrow;
 import org.bukkit.inventory.ItemStack;
 import java.util.List;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.junit.jupiter.api.*;
@@ -158,5 +159,88 @@ class TradeListenerTest {
         when(escrow.deliver(a)).thenReturn(1);
         joinDelivery(a, escrow).run();
         verify(escrow).deliver(a);
+    }
+
+    // --- items entering an offer -------------------------------------------------------------
+
+    private InventoryClickEvent bottomClick(ItemStack clicked, boolean cancelledBefore, Inventory bottom) {
+        Inventory window = mock(Inventory.class);
+        InventoryView view = mock(InventoryView.class);
+        when(view.getTopInventory()).thenReturn(window);
+        when(plugin.gui().isTradeView(a, window)).thenReturn(true);
+        when(plugin.gui().offerCapacity(a)).thenReturn(12);
+        InventoryClickEvent event = mock(InventoryClickEvent.class);
+        when(event.getWhoClicked()).thenReturn(a);
+        when(event.getView()).thenReturn(view);
+        when(event.getClickedInventory()).thenReturn(bottom);
+        when(event.getCurrentItem()).thenReturn(clicked);
+        when(event.getSlot()).thenReturn(4);
+        when(event.isCancelled()).thenReturn(cancelledBefore);
+        return event;
+    }
+    private void blocking(List<String> keys) {
+        when(plugin.blockedItems()).thenReturn(com.mystipixel.royaltrade.config.BlockedItems.parse(
+                List.of(), keys, java.util.logging.Logger.getLogger("test")));
+    }
+    private static ItemStack stack(org.bukkit.NamespacedKey... keys) {
+        ItemStack stack = mock(ItemStack.class);
+        when(stack.clone()).thenReturn(stack);
+        org.bukkit.inventory.meta.ItemMeta meta = mock(org.bukkit.inventory.meta.ItemMeta.class);
+        org.bukkit.persistence.PersistentDataContainer pdc = mock(org.bukkit.persistence.PersistentDataContainer.class);
+        for (org.bukkit.NamespacedKey key : keys) when(pdc.has(key)).thenReturn(true);
+        when(pdc.getKeys()).thenReturn(java.util.Set.of(keys));
+        when(meta.getPersistentDataContainer()).thenReturn(pdc);
+        when(stack.hasItemMeta()).thenReturn(true);
+        when(stack.getItemMeta()).thenReturn(meta);
+        return stack;
+    }
+    static final org.bukkit.NamespacedKey JOIN_KEY = new org.bukkit.NamespacedKey("royaljoin", "item-id");
+
+    @Test void aRoyalJoinItemIsRefusedWithAMessage() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        InventoryClickEvent event = bottomClick(stack(JOIN_KEY), false, bottom);
+        listener.onClick(event);
+        verify(event).setCancelled(true);
+        verify(plugin.messages()).send(a, "item-untradeable");
+        verify(bottom, never()).setItem(anyInt(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(session.sideOf(a.getUniqueId()).offered().isEmpty());
+    }
+    @Test void aClickAnotherPluginCancelledMovesNothing() {
+        blocking(List.of());
+        Inventory bottom = mock(Inventory.class);
+        InventoryClickEvent event = bottomClick(stack(), true, bottom);
+        listener.onClick(event);
+        verify(bottom, never()).setItem(anyInt(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(session.sideOf(a.getUniqueId()).offered().isEmpty());
+    }
+    @Test void aRoyalJoinItemWhoseClickWasAlreadyCancelledStillExplainsWhy() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        listener.onClick(bottomClick(stack(JOIN_KEY), true, bottom));
+        verify(plugin.messages()).send(a, "item-untradeable");
+        verify(bottom, never()).setItem(anyInt(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(session.sideOf(a.getUniqueId()).offered().isEmpty());
+    }
+    @Test void anOrdinaryItemWhoseClickWasAlreadyCancelledIsRefusedSilently() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        listener.onClick(bottomClick(stack(), true, bottom));
+        verify(plugin.messages(), never()).send(any(Player.class), anyString());
+        verify(bottom, never()).setItem(anyInt(), any());
+    }
+    @Test void anOrdinaryItemIsStillOffered() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        InventoryClickEvent event = bottomClick(stack(), false, bottom);
+        listener.onClick(event);
+        verify(bottom).setItem(4, null);
+        org.junit.jupiter.api.Assertions.assertEquals(1, session.sideOf(a.getUniqueId()).offered().size());
+    }
+    @Test void clearingTheListAllowsTaggedItems() {
+        blocking(List.of());
+        Inventory bottom = mock(Inventory.class);
+        listener.onClick(bottomClick(stack(JOIN_KEY), false, bottom));
+        verify(bottom).setItem(4, null);
     }
 }

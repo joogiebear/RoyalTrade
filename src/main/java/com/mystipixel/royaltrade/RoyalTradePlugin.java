@@ -94,6 +94,9 @@ public final class RoyalTradePlugin extends JavaPlugin {
                 getServer().getScheduler().runTaskLater(this, task, ticks);
             }
         }, getLogger());
+        // reads the field each time, so a reload's blocked-items and untradeable-pdc-keys apply at once
+        trades.refuseItems(stack -> blockedItems.check(stack)
+                != com.mystipixel.royaltrade.config.BlockedItems.Match.NONE);
         gui = new TradeGui(economy, this::settleMillis, this::confirmDelayMillis,
                 TradeMenu.load(getDataFolder(), getLogger()));
         textInput = new TextInput(this, messages);
@@ -153,8 +156,12 @@ public final class RoyalTradePlugin extends JavaPlugin {
     }
 
     private void readConfig() {
+        // an old config.yml without the list still refuses RoyalJoin's hotbar items
+        java.util.List<String> untradeable = getConfig().isList("untradeable-pdc-keys")
+                ? getConfig().getStringList("untradeable-pdc-keys")
+                : com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS;
         blockedItems = com.mystipixel.royaltrade.config.BlockedItems.parse(
-                getConfig().getStringList("blocked-items"), getLogger());
+                getConfig().getStringList("blocked-items"), untradeable, getLogger());
         settleMillis = Math.max(0L, getConfig().getLong("settle-seconds", 3L) * 1000L);
         // floored at one second: it stops a confirm sent against the old offer landing on the new one
         confirmDelayMillis = Math.max(1L, getConfig().getLong("confirm-delay-seconds", 2L)) * 1000L;
@@ -216,10 +223,13 @@ public final class RoyalTradePlugin extends JavaPlugin {
                 case ECONOMY_ERROR -> "economy-error";
                 case OFFLINE -> "other-left";
                 case RESTRICTED -> "trade-restricted";
+                case REFUSED_ITEM -> "offer-refused";
                 default -> "cancelled";
             };
-            // a restriction won't clear by confirming again, so it ends the trade like a departure
-            if (failure == TradeManager.Failure.OFFLINE || failure == TradeManager.Failure.RESTRICTED) {
+            // a restriction or a refused item won't clear by confirming again, so it ends the trade like
+            // a departure and every offered item goes back to its owner
+            if (failure == TradeManager.Failure.OFFLINE || failure == TradeManager.Failure.RESTRICTED
+                    || failure == TradeManager.Failure.REFUSED_ITEM) {
                 trades.cancel(session);
                 closeBoth(a, b);
             } else {

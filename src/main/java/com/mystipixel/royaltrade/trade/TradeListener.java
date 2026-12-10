@@ -25,7 +25,9 @@ import java.util.UUID;
 
 /**
  * Trade window events. Every click is cancelled and then acted on by hand, so no item ever moves by
- * vanilla inventory mechanics (shift-click, hotbar swap, gather, drag).
+ * vanilla inventory mechanics (shift-click, hotbar swap, gather, drag). The only way into an offer is a
+ * click on a stack in the player's own inventory, whatever the click type, and that path checks
+ * {@link com.mystipixel.royaltrade.config.BlockedItems}.
  */
 public final class TradeListener implements Listener {
 
@@ -56,6 +58,9 @@ public final class TradeListener implements Listener {
             return;
         }
 
+        // another plugin already refused this click (RoyalJoin pins its hotbar items this way), so it
+        // must not move an item into the offer; buttons still work
+        boolean refusedElsewhere = event.isCancelled();
         // cancel clicks in the player's own inventory too, or a shift-click bypasses the session
         event.setCancelled(true);
 
@@ -74,10 +79,22 @@ public final class TradeListener implements Listener {
             handleTopClick(event, player, session, side);
         } else {
             ItemStack clicked = event.getCurrentItem();
-            if (clicked == null || clicked.getType().isAir()) {
+            if (clicked == null || clicked.isEmpty()) {
                 return;
             }
-            switch (plugin.blockedItems().check(clicked)) {
+            com.mystipixel.royaltrade.config.BlockedItems.Match match = plugin.blockedItems().check(clicked);
+            if (refusedElsewhere) {
+                // RoyalJoin cancels clicks on its items before we see them; say why it didn't move
+                if (match == com.mystipixel.royaltrade.config.BlockedItems.Match.UNTRADEABLE) {
+                    plugin.messages().send(player, "item-untradeable");
+                }
+                return;
+            }
+            switch (match) {
+                case UNTRADEABLE -> {
+                    plugin.messages().send(player, "item-untradeable");
+                    return;
+                }
                 case ITEM -> {
                     plugin.messages().send(player, "item-blocked");
                     return;

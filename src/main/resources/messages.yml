@@ -25,6 +25,7 @@ toggle-off: "&aIncoming trade requests are now allowed."
 requests-blocked: "&c{player} isn't accepting trade requests."
 item-blocked: "&cThat item cannot be traded."
 item-blocked-inside: "&cSomething inside that item cannot be traded."
+item-untradeable: "&cThat item belongs to a server menu and cannot be traded."
 opened: "&aTrading with &f{player}&a."
 cancelled: "&cTrade cancelled. Your items have been returned."
 cancelled-by-other: "&c{player} cancelled the trade."
@@ -56,6 +57,8 @@ returned-partial: "&eSome items from an interrupted trade did not fit. Make room
 trade-restricted-self: "&cYour account can't trade right now. Contact staff if you think this is a mistake."
 trade-restricted-other: "&cYou can't trade with {player} right now."
 trade-restricted: "&cThis trade can't go ahead right now, so it was cancelled. Your items have been returned."
+# Sent to both players when an offered item became untradeable (an update or reload) before it settled.
+offer-refused: "&cSomething in the trade can no longer be traded, so it was cancelled. Your items have been returned."
 
 reloaded: "&aRoyalTrade reloaded."
 

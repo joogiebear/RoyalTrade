@@ -140,7 +140,7 @@ public final class TradeSession {
 
     /** Escrow an item. Returns false if the trade is frozen, in which case the caller keeps it. */
     public boolean addItem(Side side, ItemStack stack) {
-        if (!editable() || stack == null || stack.getType().isAir()) {
+        if (!editable() || stack == null || stack.isEmpty()) {
             return false;
         }
         side.offered.add(stack.clone());

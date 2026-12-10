@@ -36,7 +36,9 @@ public final class TradeManager {
         ECONOMY_ERROR,
         RECOVERY_REQUIRED,
         /** EconGuard's veto refused one of the players. */
-        RESTRICTED
+        RESTRICTED,
+        /** An offered item may no longer be traded, e.g. escrowed before an update or a config reload. */
+        REFUSED_ITEM
     }
 
     /** Runs a task on the main thread after a number of ticks. */
@@ -56,6 +58,8 @@ public final class TradeManager {
     private final EconGuardHook econGuard;
     private final SkyblockSaveHook skyblockSave;
     private final Scheduler scheduler;
+    // whether a stack may not be traded; re-asked at settlement so a reload or update applies to offers
+    private java.util.function.Predicate<ItemStack> refused = stack -> false;
 
     private final Map<UUID, TradeSession> byPlayer = new HashMap<>();
     private final Map<UUID, TradeSession> byId = new HashMap<>();
@@ -85,6 +89,11 @@ public final class TradeManager {
         this.log = log;
         this.econGuard = econGuard;
         this.skyblockSave = skyblockSave;
+    }
+
+    /** What {@link #commit} re-checks every offered stack against before anything moves. */
+    public void refuseItems(java.util.function.Predicate<ItemStack> refused) {
+        this.refused = refused == null ? stack -> false : refused;
     }
 
     public TradeSession sessionOf(Player player) {
@@ -380,7 +389,12 @@ public final class TradeManager {
         double coinsA = session.a().coins();
         double coinsB = session.b().coins();
 
-        // all checks before any mutation; EconGuard again since a player can be flagged mid-trade
+        // all checks before any mutation. Offers were checked when added, but an item escrowed before
+        // an update or a config reload may be blocked now
+        if (anyRefused(session.a().offered()) || anyRefused(session.b().offered())) {
+            return Failure.REFUSED_ITEM;
+        }
+        // EconGuard again since a player can be flagged mid-trade
         if (!econGuard.allow(pa) || !econGuard.allow(pb)) {
             return Failure.RESTRICTED;
         }
@@ -464,6 +478,15 @@ public final class TradeManager {
         econGuard.observe(pa, pb, coinsA, coinsB, toB, toA);
         econGuard.observe(pb, pa, coinsB, coinsA, toA, toB);
         return Failure.NONE;
+    }
+
+    private boolean anyRefused(List<ItemStack> offered) {
+        for (ItemStack stack : offered) {
+            if (stack != null && refused.test(stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Failure holdRecovery(TradeSession session, UUID attempt, RuntimeException cause) {
