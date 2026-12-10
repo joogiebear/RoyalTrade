@@ -455,8 +455,14 @@ public final class TradeManager {
             payments.delivering(attempt);
             toA = session.drainItems(session.b());
             toB = session.drainItems(session.a());
+            // addItem lowers the amount of a stack it merges into one the player already holds, so the
+            // log and the EconGuard report get their own copies
+            List<ItemStack> gaveToA = copies(toA);
+            List<ItemStack> gaveToB = copies(toB);
             give(pa, toA);
             give(pb, toB);
+            toA = gaveToA;
+            toB = gaveToB;
             // before escrow is released, see persist()
             saveInventory(pa);
             saveInventory(pb);
@@ -515,6 +521,14 @@ public final class TradeManager {
             clones.add(stack.clone());
         }
         return probe.addItem(clones.toArray(new ItemStack[0])).isEmpty();
+    }
+
+    private static List<ItemStack> copies(List<ItemStack> items) {
+        List<ItemStack> out = new ArrayList<>(items.size());
+        for (ItemStack stack : items) {
+            out.add(stack.clone());
+        }
+        return List.copyOf(out);
     }
 
     // space was checked, so leftovers shouldn't happen; dropped rather than lost if they do
