@@ -226,8 +226,15 @@ class SettlementJournalTest {
         assertEquals(TradeManager.Failure.RECOVERY_REQUIRED, settle(10, 20));
         // the held result reaches disk on its own, without another journal call
         long deadline = System.currentTimeMillis() + 5_000;
+        // a pause between reads: on Windows a file being read can't be replaced, and a tight loop of
+        // reads kept the writer out
         while (!"REJECTED".equals(onDisk().getProperty("leg.credit-b.status")) && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
         }
         assertEquals("REJECTED", onDisk().getProperty("leg.credit-b.status"));
         assertEveryCrashPointClaimsNoMoreThanTheProviderDid(List.of("debit-a", "debit-b", "credit-a", "credit-b"));
