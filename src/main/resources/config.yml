@@ -36,6 +36,8 @@ blocked-items: []
 # royaljoin:item-id; it hands out a fresh one when it goes missing, so a traded
 # one would be a free copy. Leave this out and that default still applies; set
 # it to [] to turn the check off. Containers are searched too.
+# Both lists are checked again when a trade settles, so an item offered before a
+# reload or update that now blocks it cancels the trade and goes back to its owner.
 untradeable-pdc-keys:
   - royaljoin:item-id
 

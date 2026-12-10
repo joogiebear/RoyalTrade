@@ -214,6 +214,21 @@ class TradeListenerTest {
         verify(bottom, never()).setItem(anyInt(), any());
         org.junit.jupiter.api.Assertions.assertTrue(session.sideOf(a.getUniqueId()).offered().isEmpty());
     }
+    @Test void aRoyalJoinItemWhoseClickWasAlreadyCancelledStillExplainsWhy() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        listener.onClick(bottomClick(stack(JOIN_KEY), true, bottom));
+        verify(plugin.messages()).send(a, "item-untradeable");
+        verify(bottom, never()).setItem(anyInt(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(session.sideOf(a.getUniqueId()).offered().isEmpty());
+    }
+    @Test void anOrdinaryItemWhoseClickWasAlreadyCancelledIsRefusedSilently() {
+        blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
+        Inventory bottom = mock(Inventory.class);
+        listener.onClick(bottomClick(stack(), true, bottom));
+        verify(plugin.messages(), never()).send(any(Player.class), anyString());
+        verify(bottom, never()).setItem(anyInt(), any());
+    }
     @Test void anOrdinaryItemIsStillOffered() {
         blocking(com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS);
         Inventory bottom = mock(Inventory.class);

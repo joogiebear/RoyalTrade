@@ -82,10 +82,15 @@ public final class TradeListener implements Listener {
             if (clicked == null || clicked.isEmpty()) {
                 return;
             }
+            com.mystipixel.royaltrade.config.BlockedItems.Match match = plugin.blockedItems().check(clicked);
             if (refusedElsewhere) {
+                // RoyalJoin cancels clicks on its items before we see them; say why it didn't move
+                if (match == com.mystipixel.royaltrade.config.BlockedItems.Match.UNTRADEABLE) {
+                    plugin.messages().send(player, "item-untradeable");
+                }
                 return;
             }
-            switch (plugin.blockedItems().check(clicked)) {
+            switch (match) {
                 case UNTRADEABLE -> {
                     plugin.messages().send(player, "item-untradeable");
                     return;

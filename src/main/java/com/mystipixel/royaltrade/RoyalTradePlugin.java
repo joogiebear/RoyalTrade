@@ -94,6 +94,9 @@ public final class RoyalTradePlugin extends JavaPlugin {
                 getServer().getScheduler().runTaskLater(this, task, ticks);
             }
         }, getLogger());
+        // reads the field each time, so a reload's blocked-items and untradeable-pdc-keys apply at once
+        trades.refuseItems(stack -> blockedItems.check(stack)
+                != com.mystipixel.royaltrade.config.BlockedItems.Match.NONE);
         gui = new TradeGui(economy, this::settleMillis, this::confirmDelayMillis,
                 TradeMenu.load(getDataFolder(), getLogger()));
         textInput = new TextInput(this, messages);
@@ -220,10 +223,13 @@ public final class RoyalTradePlugin extends JavaPlugin {
                 case ECONOMY_ERROR -> "economy-error";
                 case OFFLINE -> "other-left";
                 case RESTRICTED -> "trade-restricted";
+                case REFUSED_ITEM -> "offer-refused";
                 default -> "cancelled";
             };
-            // a restriction won't clear by confirming again, so it ends the trade like a departure
-            if (failure == TradeManager.Failure.OFFLINE || failure == TradeManager.Failure.RESTRICTED) {
+            // a restriction or a refused item won't clear by confirming again, so it ends the trade like
+            // a departure and every offered item goes back to its owner
+            if (failure == TradeManager.Failure.OFFLINE || failure == TradeManager.Failure.RESTRICTED
+                    || failure == TradeManager.Failure.REFUSED_ITEM) {
                 trades.cancel(session);
                 closeBoth(a, b);
             } else {

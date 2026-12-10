@@ -171,6 +171,35 @@ class TradeManagerTest {
         assertTrue(journal.pending().isEmpty());
     }
 
+    @Test void anOfferBlockedSinceItWasAddedStopsTheTradeBeforeAnythingMoves() {
+        ItemStack offered = session.a().offered().get(0);
+        manager.refuseItems(stack -> stack == offered);
+        assertEquals(TradeManager.Failure.REFUSED_ITEM, manager.commit(session));
+        verify(economy, never()).withdraw(any(), anyDouble());
+        verify(economy, never()).deposit(any(), anyDouble());
+        verify(b.getInventory(), never()).addItem(any(ItemStack[].class));
+        assertTrue(journal.pending().isEmpty());
+        // the plugin then cancels, which hands the item back to the player who offered it
+        manager.cancel(session);
+        assertEquals(TradeSession.State.CANCELLED, session.state());
+        verify(a.getInventory()).addItem(offered);
+        verify(b.getInventory(), never()).addItem(any(ItemStack[].class));
+    }
+    @Test void anOtherSidesBlockedOfferIsCaughtToo() {
+        ItemStack theirs = mock(ItemStack.class);
+        try {
+            var field = TradeSession.Side.class.getDeclaredField("offered");
+            field.setAccessible(true);
+            ((List<ItemStack>) field.get(session.b())).add(theirs);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        manager.refuseItems(stack -> stack == theirs);
+        assertEquals(TradeManager.Failure.REFUSED_ITEM, manager.commit(session));
+        verify(economy, never()).withdraw(any(), anyDouble());
+    }
+    @Test void offersThatAreStillAllowedSettle() {
+        manager.refuseItems(stack -> false);
+        assertEquals(TradeManager.Failure.NONE, manager.commit(session));
+    }
     @Test void econGuardVetoStopsTheTradeBeforeAnythingMoves() {
         when(guard.allow(b)).thenReturn(false);
         assertEquals(TradeManager.Failure.RESTRICTED, manager.commit(session));
