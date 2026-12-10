@@ -4,6 +4,7 @@ import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Money, via Vault. The provider is looked up on every call, so an economy that registers after
@@ -23,6 +24,7 @@ public final class EconomyHook {
             return economy;
         }
         RegisteredServiceProvider<Economy> rsp = Bukkit.getServicesManager().getRegistration(Economy.class);
+        announce(rsp);
         if (rsp != null && rsp.getProvider() != null) {
             economy = rsp.getProvider();
         }
@@ -60,5 +62,17 @@ public final class EconomyHook {
 
     public String format(double amount) {
         return economy() == null ? String.format("%,.2f", amount) : economy.format(amount);
+    }
+
+    // the economy last named in the log, so a provider is announced once and again only when it changes
+    private Economy announced;
+
+    private void announce(RegisteredServiceProvider<Economy> rsp) {
+        Economy found = rsp == null ? null : rsp.getProvider();
+        if (found != null && found != announced) {
+            announced = found;
+            JavaPlugin.getProvidingPlugin(getClass()).getLogger()
+                    .info("Using Vault economy '" + found.getName() + "' from " + rsp.getPlugin().getName() + ".");
+        }
     }
 }
