@@ -137,11 +137,12 @@ public final class TradeListener implements Listener {
                         Map.of("seconds", String.valueOf((wait + 999) / 1000)));
                 return;
             }
-            if (!session.confirm(side)) {
+            // confirm() is true only for the second confirmation, so emptiness is checked here
+            if (session.a().isEmpty() && session.b().isEmpty()) {
                 plugin.messages().send(player, "nothing-offered");
                 return;
             }
-            if (session.a().confirmed() && session.b().confirmed()) {
+            if (session.confirm(side)) {
                 session.beginSettling(System.currentTimeMillis());
             }
             plugin.gui().render(session);
