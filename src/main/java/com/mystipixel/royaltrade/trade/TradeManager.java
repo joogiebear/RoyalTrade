@@ -475,8 +475,7 @@ public final class TradeManager {
 
         // Reporting is after the fact and must never affect the trade.
         log.record(id, pa, pb, toB, toA, coinsA, coinsB);
-        econGuard.observe(pa, pb, coinsA, coinsB, toB, toA);
-        econGuard.observe(pb, pa, coinsB, coinsA, toA, toB);
+        econGuard.trade(pa, pb, coinsA, coinsB, toB, toA);
         return Failure.NONE;
     }
 
