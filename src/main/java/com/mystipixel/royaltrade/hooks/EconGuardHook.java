@@ -24,11 +24,13 @@ public final class EconGuardHook {
     private final Method bridge;
     private final Method veto;
     private final Method itemBridge;
+    private final Method tradeBridge;
 
     public EconGuardHook() {
         Method resolved = null;
         Method resolvedVeto = null;
         Method resolvedItems = null;
+        Method resolvedTrade = null;
         if (Bukkit.getPluginManager().isPluginEnabled("EconGuard")) {
             try {
                 Class<?> econGuard = Class.forName("com.mystipixel.econguard.api.EconGuard");
@@ -44,6 +46,14 @@ public final class EconGuardHook {
                     // predates item transfers: the items go in the money row's text instead
                 }
                 try {
+                    resolvedTrade = econGuard.getMethod("recordTrade",
+                            UUID.class, String.class, UUID.class, String.class, String.class,
+                            double.class, double.class, List.class, String.class, List.class, String.class,
+                            String.class);
+                } catch (NoSuchMethodException oldEconGuard) {
+                    // predates whole-trade reports: each side is reported on its own
+                }
+                try {
                     resolvedVeto = econGuard.getMethod("allowTrade", UUID.class);
                 } catch (NoSuchMethodException oldEconGuard) {
                     // predates the veto bridge: reporting still works, allow() permits
@@ -55,6 +65,7 @@ public final class EconGuardHook {
         this.bridge = resolved;
         this.veto = resolvedVeto;
         this.itemBridge = resolvedItems;
+        this.tradeBridge = resolvedTrade;
     }
 
     public boolean isPresent() {
@@ -74,6 +85,32 @@ public final class EconGuardHook {
     }
 
     /**
+     * Report a completed trade. {@code aCoins} and {@code aGave} are what the first player handed over,
+     * {@code bCoins} and {@code bGave} the second. Fire-and-forget: failures are ignored.
+     *
+     * <p>An EconGuard that values items gets the whole trade in one report and weighs the two sides
+     * itself. An older one gets each player's side, as before.
+     */
+    public void trade(Player a, Player b, double aCoins, double bCoins, List<ItemStack> aGave, List<ItemStack> bGave) {
+        if (bridge == null) {
+            return;
+        }
+        if (tradeBridge != null) {
+            try {
+                tradeBridge.invoke(null, a.getUniqueId(), a.getName(), b.getUniqueId(), b.getName(), SOURCE,
+                        aCoins, bCoins,
+                        aGave, aGave.isEmpty() ? null : fit(TradeLog.describe(aGave)),
+                        bGave, bGave.isEmpty() ? null : fit(TradeLog.describe(bGave)), null);
+                return;
+            } catch (Throwable failed) {
+                // fall through to the older report rather than lose the trade
+            }
+        }
+        observe(a, b, aCoins, bCoins, aGave, bGave);
+        observe(b, a, bCoins, aCoins, bGave, aGave);
+    }
+
+    /**
      * Record one side of a completed trade; called once per player. {@code paid} is what they handed
      * over and {@code received} what came back. Fire-and-forget: failures are ignored.
      *
@@ -81,7 +118,7 @@ public final class EconGuardHook {
      * moved, and the items this player gave as an item transfer. An older one gets a single money row
      * with the items named in its text.
      */
-    public void observe(Player player, Player counterparty, double paid, double received,
+    void observe(Player player, Player counterparty, double paid, double received,
                         List<ItemStack> given, List<ItemStack> got) {
         if (bridge == null) {
             return;
