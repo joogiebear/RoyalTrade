@@ -1,3 +1,8 @@
+## 2026.50.3 - 2026-12-10
+
+### Fixes
+- try a payment record write again while Windows holds the file open (`c82230e`)
+
 ## 2026.50.2 - 2026-12-10
 
 ### Features
