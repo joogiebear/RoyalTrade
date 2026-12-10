@@ -106,12 +106,13 @@ class TradeMenuTest {
         Map<String, String> coins = Map.of("amount", "$1,000.00");
         expect(menu, TradeMenu.MY_COINS, "some", coins, Material.GOLD_INGOT, "&eYour offer",
                 "&f$1,000.00", "", "&eClick to change", "&8Changing this clears both confirmations.");
+        // an empty offer reads "No coins" rather than the economy's bare "0"
         expect(menu, TradeMenu.MY_COINS, "none", coins, Material.GOLD_NUGGET, "&eYour offer",
-                "&f$1,000.00", "", "&eClick to change", "&8Changing this clears both confirmations.");
+                "&7No coins", "", "&eClick to change", "&8Changing this clears both confirmations.");
         expect(menu, TradeMenu.THEIR_COINS, "some", coins, Material.GOLD_INGOT, "&eTheir offer",
                 "&f$1,000.00", "", "&8What they are putting in.");
         expect(menu, TradeMenu.THEIR_COINS, "none", coins, Material.GOLD_NUGGET, "&eTheir offer",
-                "&f$1,000.00", "", "&8What they are putting in.");
+                "&7No coins", "", "&8What they are putting in.");
 
         Map<String, String> seconds = Map.of("seconds", "3");
         for (String button : List.of(TradeMenu.MY_CONFIRM, TradeMenu.THEIR_CONFIRM)) {

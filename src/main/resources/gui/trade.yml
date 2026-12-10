@@ -31,7 +31,7 @@ regions:
 
 slots:
   # The viewer's coin offer; clicking it opens the coin dialog.
-  # {amount} is the offer, formatted by the economy plugin.
+  # {amount} is the offer, formatted by the economy plugin ("none" is shown when it is 0).
   - id: my-coins
     row: 5
     column: 2
@@ -39,7 +39,7 @@ slots:
       none:
         item: gold_nugget name:"&eYour offer"
         lore:
-          - "&f{amount}"
+          - "&7No coins"
           - ""
           - "&eClick to change"
           - "&8Changing this clears both confirmations."
@@ -59,7 +59,7 @@ slots:
       none:
         item: gold_nugget name:"&eTheir offer"
         lore:
-          - "&f{amount}"
+          - "&7No coins"
           - ""
           - "&8What they are putting in."
       some:
