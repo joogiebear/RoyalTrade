@@ -35,7 +35,7 @@ public final class PaymentJournal {
             DataFiles.writeAtomically(file, data);
         }
         @Override public void move(Path from, Path to) throws IOException {
-            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
+            DataFiles.moveAtomically(from, to);
         }
         @Override public void delete(Path file) throws IOException {
             Files.deleteIfExists(file);
