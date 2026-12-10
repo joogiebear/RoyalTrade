@@ -1,3 +1,17 @@
+## 2026.50.0 - 2026-12-10
+
+### Fixes
+- log which Vault economy is in use (`c8fabb1`)
+- stop the first trade confirm saying nothing was offered (#19) (`e71bd61`)
+- follow Vault's current economy provider (#18) (`9c4d91b`)
+- write request toggles and the trade log on background threads (`28435e8`)
+- write the first escrow change of a burst at once (`00ea8da`)
+- coalesce escrow writes and player saves from trade window clicks (`71633d5`)
+- write a trade's payment receipt twice instead of seven times (`01b96af`)
+
+### Other
+- Block RoyalJoin hotbar items from trades (#17) (`3ed8b63`)
+
 ## 2026.41.4 - 2026-10-11
 
 ### Features
