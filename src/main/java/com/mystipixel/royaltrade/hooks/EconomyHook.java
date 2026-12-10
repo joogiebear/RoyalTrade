@@ -6,55 +6,59 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 /**
- * Money, via Vault, resolved once at startup. With no economy every balance reads zero, so coin
+ * Money, via Vault. The provider is looked up on every call, so an economy that registers after
+ * RoyalTrade (or replaces another) is used at once. With no economy every balance reads zero, so coin
  * offers can't be confirmed but items still trade.
  */
 public final class EconomyHook {
 
-    private final Economy economy;
+    private Economy economy;
 
     public EconomyHook() {
-        Economy resolved = null;
-        if (Bukkit.getPluginManager().getPlugin("Vault") != null) {
-            RegisteredServiceProvider<Economy> rsp =
-                    Bukkit.getServicesManager().getRegistration(Economy.class);
-            if (rsp != null) {
-                resolved = rsp.getProvider();
-            }
+        economy();
+    }
+
+    private Economy economy() {
+        if (Bukkit.getPluginManager().getPlugin("Vault") == null) {
+            return economy;
         }
-        this.economy = resolved;
+        RegisteredServiceProvider<Economy> rsp = Bukkit.getServicesManager().getRegistration(Economy.class);
+        if (rsp != null && rsp.getProvider() != null) {
+            economy = rsp.getProvider();
+        }
+        return economy;
     }
 
     public boolean isPresent() {
-        return economy != null;
+        return economy() != null;
     }
 
     public double balance(Player player) {
-        return economy == null ? 0.0 : economy.getBalance(player);
+        return economy() == null ? 0.0 : economy.getBalance(player);
     }
 
     public boolean has(Player player, double amount) {
         if (amount <= 0) {
             return true;
         }
-        return economy != null && economy.has(player, amount);
+        return economy() != null && economy.has(player, amount);
     }
 
     public boolean withdraw(Player player, double amount) {
         if (amount <= 0) {
             return true;
         }
-        return economy != null && economy.withdrawPlayer(player, amount).transactionSuccess();
+        return economy() != null && economy.withdrawPlayer(player, amount).transactionSuccess();
     }
 
     public boolean deposit(Player player, double amount) {
         if (amount <= 0) {
             return true;
         }
-        return economy != null && economy.depositPlayer(player, amount).transactionSuccess();
+        return economy() != null && economy.depositPlayer(player, amount).transactionSuccess();
     }
 
     public String format(double amount) {
-        return economy == null ? String.format("%,.2f", amount) : economy.format(amount);
+        return economy() == null ? String.format("%,.2f", amount) : economy.format(amount);
     }
 }
