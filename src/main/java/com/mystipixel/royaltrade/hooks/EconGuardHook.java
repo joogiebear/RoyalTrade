@@ -23,10 +23,12 @@ public final class EconGuardHook {
 
     private final Method bridge;
     private final Method veto;
+    private final Method itemBridge;
 
     public EconGuardHook() {
         Method resolved = null;
         Method resolvedVeto = null;
+        Method resolvedItems = null;
         if (Bukkit.getPluginManager().isPluginEnabled("EconGuard")) {
             try {
                 Class<?> econGuard = Class.forName("com.mystipixel.econguard.api.EconGuard");
@@ -34,6 +36,13 @@ public final class EconGuardHook {
                         UUID.class, String.class, String.class, String.class,
                         double.class, boolean.class, double.class,
                         UUID.class, String.class, String.class, String.class);
+                try {
+                    resolvedItems = econGuard.getMethod("recordItems",
+                            UUID.class, String.class, UUID.class, String.class, String.class,
+                            List.class, String.class, String.class);
+                } catch (NoSuchMethodException oldEconGuard) {
+                    // predates item transfers: the items go in the money row's text instead
+                }
                 try {
                     resolvedVeto = econGuard.getMethod("allowTrade", UUID.class);
                 } catch (NoSuchMethodException oldEconGuard) {
@@ -45,6 +54,7 @@ public final class EconGuardHook {
         }
         this.bridge = resolved;
         this.veto = resolvedVeto;
+        this.itemBridge = resolvedItems;
     }
 
     public boolean isPresent() {
@@ -66,6 +76,10 @@ public final class EconGuardHook {
     /**
      * Record one side of a completed trade; called once per player. {@code paid} is what they handed
      * over and {@code received} what came back. Fire-and-forget: failures are ignored.
+     *
+     * <p>An EconGuard with item transfers gets the coins and the items apart: a money row only when coins
+     * moved, and the items this player gave as an item transfer. An older one gets a single money row
+     * with the items named in its text.
      */
     public void observe(Player player, Player counterparty, double paid, double received,
                         List<ItemStack> given, List<ItemStack> got) {
@@ -75,22 +89,42 @@ public final class EconGuardHook {
         double net = received - paid;
         boolean incoming = net >= 0;
         String meta = "gave=" + given.size() + ";got=" + got.size();
-        // item-for-item trades report zero coins, so the items are named to keep them visible
-        String items = "gave " + TradeLog.describe(given) + "; got " + TradeLog.describe(got);
-        if (items.length() > ITEM_LIMIT) {
-            // ASCII marker and a cut on a code point boundary: half a surrogate pair fails the insert
-            // on a latin1/utf8mb3 MySQL
-            int cut = ITEM_LIMIT - 3;
-            if (Character.isHighSurrogate(items.charAt(cut - 1))) {
-                cut--;
-            }
-            items = items.substring(0, cut) + "...";
-        }
         try {
-            bridge.invoke(null, player.getUniqueId(), player.getName(), SOURCE, "trade",
-                    Math.abs(net), incoming, Double.NaN,
-                    counterparty.getUniqueId(), counterparty.getName(), items, meta);
+            if (itemBridge == null) {
+                // item-for-item trades report zero coins, so the items are named to keep them visible
+                String items = fit("gave " + TradeLog.describe(given) + "; got " + TradeLog.describe(got));
+                bridge.invoke(null, player.getUniqueId(), player.getName(), SOURCE, "trade",
+                        Math.abs(net), incoming, Double.NaN,
+                        counterparty.getUniqueId(), counterparty.getName(), items, meta);
+                return;
+            }
+            if (net != 0) {
+                bridge.invoke(null, player.getUniqueId(), player.getName(), SOURCE, "trade",
+                        Math.abs(net), incoming, Double.NaN,
+                        counterparty.getUniqueId(), counterparty.getName(), null, meta);
+            }
         } catch (Throwable ignored) {
         }
+        try {
+            if (itemBridge != null && !given.isEmpty()) {
+                itemBridge.invoke(null, player.getUniqueId(), player.getName(),
+                        counterparty.getUniqueId(), counterparty.getName(), SOURCE,
+                        given, fit(TradeLog.describe(given)), null);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ASCII marker and a cut on a code point boundary: half a surrogate pair fails the insert on a
+    // latin1/utf8mb3 MySQL
+    static String fit(String items) {
+        if (items.length() <= ITEM_LIMIT) {
+            return items;
+        }
+        int cut = ITEM_LIMIT - 3;
+        if (Character.isHighSurrogate(items.charAt(cut - 1))) {
+            cut--;
+        }
+        return items.substring(0, cut) + "...";
     }
 }
