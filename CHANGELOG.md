@@ -1,3 +1,11 @@
+## 2026.50.2 - 2026-12-10
+
+### Features
+- report whole trades to EconGuard so it can weigh both sides (`582f315`)
+
+### Fixes
+- log and report the traded stacks as they were before delivery (`46e60c9`)
+
 ## 2026.50.1 - 2026-12-10
 
 ### Features
