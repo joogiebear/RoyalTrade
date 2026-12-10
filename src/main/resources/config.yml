@@ -31,6 +31,14 @@ blocked-items: []
 #  - DRAGON_EGG
 #  - ecoitems:soulbound_blade
 
+# Persistent-data tags that make an item untradeable, as namespace:key, or
+# namespace:* for any tag a plugin sets. RoyalJoin's hotbar menu items carry
+# royaljoin:item-id; it hands out a fresh one when it goes missing, so a traded
+# one would be a free copy. Leave this out and that default still applies; set
+# it to [] to turn the check off. Containers are searched too.
+untradeable-pdc-keys:
+  - royaljoin:item-id
+
 # Refuse trades involving an account with less than this much playtime, in hours.
 # Makes throwaway alts cost something, but also blocks new players. 0 disables.
 min-playtime-hours: 0

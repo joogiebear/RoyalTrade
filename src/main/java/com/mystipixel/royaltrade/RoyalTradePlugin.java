@@ -153,8 +153,12 @@ public final class RoyalTradePlugin extends JavaPlugin {
     }
 
     private void readConfig() {
+        // an old config.yml without the list still refuses RoyalJoin's hotbar items
+        java.util.List<String> untradeable = getConfig().isList("untradeable-pdc-keys")
+                ? getConfig().getStringList("untradeable-pdc-keys")
+                : com.mystipixel.royaltrade.config.UntradeableKeys.DEFAULTS;
         blockedItems = com.mystipixel.royaltrade.config.BlockedItems.parse(
-                getConfig().getStringList("blocked-items"), getLogger());
+                getConfig().getStringList("blocked-items"), untradeable, getLogger());
         settleMillis = Math.max(0L, getConfig().getLong("settle-seconds", 3L) * 1000L);
         // floored at one second: it stops a confirm sent against the old offer landing on the new one
         confirmDelayMillis = Math.max(1L, getConfig().getLong("confirm-delay-seconds", 2L)) * 1000L;

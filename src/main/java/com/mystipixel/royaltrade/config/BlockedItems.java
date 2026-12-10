@@ -18,19 +18,26 @@ import java.util.logging.Logger;
 /**
  * Items that may never be offered in a trade. Entries are a material name ({@code DRAGON_EGG}) or an
  * eco-item id ({@code ecoitems:soulbound_blade}), matched on the persistent-data identity tag so no
- * eco dependency is needed. Containers are searched too.
+ * eco dependency is needed. Items carrying an {@link UntradeableKeys untradeable tag} are refused as
+ * well. Containers are searched too.
  */
 public final class BlockedItems {
 
     private final Set<Material> materials;
     private final List<String[]> ecoIds;   // {namespace, id}, both lower-case
+    private final UntradeableKeys untradeable;
 
-    private BlockedItems(Set<Material> materials, List<String[]> ecoIds) {
+    private BlockedItems(Set<Material> materials, List<String[]> ecoIds, UntradeableKeys untradeable) {
         this.materials = materials;
         this.ecoIds = ecoIds;
+        this.untradeable = untradeable;
     }
 
     public static BlockedItems parse(List<String> entries, Logger logger) {
+        return parse(entries, List.of(), logger);
+    }
+
+    public static BlockedItems parse(List<String> entries, List<String> untradeableKeys, Logger logger) {
         Set<Material> materials = EnumSet.noneOf(Material.class);
         List<String[]> ecoIds = new ArrayList<>();
         for (String raw : entries) {
@@ -51,13 +58,15 @@ public final class BlockedItems {
                         + " namespaced item id; ignoring it.");
             }
         }
-        return new BlockedItems(materials, List.copyOf(ecoIds));
+        return new BlockedItems(materials, List.copyOf(ecoIds), UntradeableKeys.parse(untradeableKeys, logger));
     }
 
     /** Why a stack may not be offered. */
     public enum Match {
         NONE,
         ITEM,
+        /** It carries an untradeable tag, e.g. a RoyalJoin hotbar item. */
+        UNTRADEABLE,
         /** Something inside it is, e.g. a shulker box or bundle carrying a blocked item. */
         CONTENTS
     }
@@ -67,13 +76,17 @@ public final class BlockedItems {
 
     /** Whether this stack, or anything packed inside it, may not be offered. */
     public Match check(ItemStack stack) {
-        if (materials.isEmpty() && ecoIds.isEmpty()) {
+        if (materials.isEmpty() && ecoIds.isEmpty() && untradeable.isEmpty()) {
             return Match.NONE;
+        }
+        if (untradeable.matches(stack)) {
+            return Match.UNTRADEABLE;
         }
         if (matchesItself(stack)) {
             return Match.ITEM;
         }
-        return contains(stack, this::matchesItself, 0) ? Match.CONTENTS : Match.NONE;
+        Predicate<ItemStack> blocked = inner -> untradeable.matches(inner) || matchesItself(inner);
+        return contains(stack, blocked, 0) ? Match.CONTENTS : Match.NONE;
     }
 
 
@@ -90,6 +103,9 @@ public final class BlockedItems {
     }
 
     private boolean matchesItself(ItemStack stack) {
+        if (materials.isEmpty() && ecoIds.isEmpty()) {
+            return false;
+        }
         if (stack == null || stack.getType().isAir()) {
             return false;
         }
