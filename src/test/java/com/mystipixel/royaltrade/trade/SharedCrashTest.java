@@ -205,6 +205,9 @@ class SharedCrashTest {
                             }
                         });
                     }
+
+                    @Override public void waitsElsewhere(UUID player) {
+                    }
                 }, Logger.getLogger("test"));
                 file = disk.snapshots.getLast();
                 disk.land(disk.requested());

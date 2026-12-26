@@ -378,6 +378,24 @@ class TradeListenerTest {
         verify(plugin.messages()).send(a, "claim-blocked");
         verify(trades, never()).deliver(any());
     }
+    @Test void aPlayerIsToldOnceOfItemsOnAnotherProfile() {
+        UUID id = a.getUniqueId(), apple = UUID.randomUUID();
+        when(plugin.escrow()).thenReturn(mock(Escrow.class));
+        when(plugin.sync()).thenReturn(mock(com.mystipixel.royaltrade.data.OwedSync.class));
+        when(plugin.profiles().names(id)).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(Map.of(apple, "Apple")));
+        when(plugin.profiles().profileLoaded(a)).thenReturn(true);
+        doAnswer(call -> { call.getArgument(0, Runnable.class).run(); return null; }).when(plugin).onMainThread(any());
+        listener.enterProfile(a);
+        listener.waitsElsewhere(id);                         // still on their way from the other server
+        verify(plugin.messages(), never()).send(eq(a), eq("claim-other-profile"), any());
+        when(plugin.waitingElsewhere(id)).thenReturn(java.util.Set.of(apple));
+        listener.waitsElsewhere(id);
+        listener.waitsElsewhere(id);
+        verify(plugin.messages()).send(a, "claim-other-profile", Map.of("profile", "Apple"));
+        listener.enterProfile(a);                            // another profile, and still not that one
+        listener.waitsElsewhere(id);
+        verify(plugin.messages(), times(2)).send(a, "claim-other-profile", Map.of("profile", "Apple"));
+    }
     @Test void changingProfileEndsTheTradeAndWaitsForTheItemsToBeSaved() {
         when(plugin.escrow()).thenReturn(mock(Escrow.class));
         when(plugin.messages().raw("still-saving")).thenReturn("wait");
