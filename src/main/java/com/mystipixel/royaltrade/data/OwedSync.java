@@ -59,6 +59,9 @@ public final class OwedSync {
 
         /** Something the player is owed has just come in. */
         void arrived(UUID player);
+
+        /** Something waits for a player who is here, but on another profile. Told on every look. */
+        void waitsElsewhere(UUID player);
     }
 
     /** @param kept items that wait on a profile that exists */
@@ -185,6 +188,9 @@ public final class OwedSync {
         } else if (told) {
             told = false;
             logger.info("The database for waiting trade items can be used again.");
+        }
+        if (error == null) {
+            List.copyOf(elsewhere.keySet()).forEach(players::waitsElsewhere);
         }
         answered.forEach(then -> then.accept(error == null));
         if (takingOut != null && (error != null || emptied && !escrow.isMoving())) {

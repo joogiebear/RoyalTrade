@@ -103,6 +103,8 @@ class OwedSyncTest {
         String file = owing("");
         HikariDataSource database = one;
         boolean online;
+        UUID on = apple;
+        final List<UUID> told = new ArrayList<>();
         int itemBytes;
         long clock = 1;
         FakeItems.FakeDisk disk;
@@ -175,7 +177,7 @@ class OwedSyncTest {
         }
 
         @Override public Map<UUID, UUID> here() {
-            return online ? Map.of(ann, apple) : Map.of();
+            return online ? Map.of(ann, on) : Map.of();
         }
 
         @Override public boolean away(UUID player) {
@@ -185,8 +187,12 @@ class OwedSyncTest {
         @Override public void arrived(UUID player) {
         }
 
+        @Override public void waitsElsewhere(UUID player) {
+            told.add(player);
+        }
+
         @Override public UUID profile(UUID player) {
-            return online ? apple : null;
+            return online ? on : null;
         }
 
         @Override public boolean hasProfiles() {
@@ -230,6 +236,24 @@ class OwedSyncTest {
         a.crash();
         assertTrue(a.file.contains("received"));
         return a;
+    }
+
+    @Test
+    void aPlayerIsToldOfItemsThatReachTheDatabaseAfterTheyChangedServer() throws Exception {
+        Server a = new Server();
+        a.start();
+        Server b = new Server();
+        b.file = "version: 2\nserver: b\nstores: []\n";
+        b.on = new UUID(1, 2);
+        b.online = true;
+        b.start();
+        b.run();
+        assertEquals(List.of(), b.told);                     // a has not sent them yet
+        a.run();
+        b.run();
+        assertTrue(b.told.contains(ann));
+        assertEquals(Set.of(apple), b.sync.waitingElsewhere(ann));
+        assertEquals(0, b.pending());
     }
 
     @Test

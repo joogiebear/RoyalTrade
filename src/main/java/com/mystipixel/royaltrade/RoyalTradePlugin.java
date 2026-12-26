@@ -302,6 +302,11 @@ public final class RoyalTradePlugin extends JavaPlugin {
                     public void arrived(UUID player) {
                         listener.arrived(player);
                     }
+
+                    @Override
+                    public void waitsElsewhere(UUID player) {
+                        listener.waitsElsewhere(player);
+                    }
                 }, getLogger());
     }
 
@@ -590,6 +595,7 @@ public final class RoyalTradePlugin extends JavaPlugin {
         Set<UUID> all = new HashSet<>(escrow.waitingElsewhere(player));
         if (sync != null) {
             all.addAll(sync.waitingElsewhere(player));
+            all.remove(profiles.profile(player));     // they may have changed profile since the last look
         }
         return all;
     }

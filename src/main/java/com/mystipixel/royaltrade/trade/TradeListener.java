@@ -48,6 +48,9 @@ public final class TradeListener implements Listener {
     // slots whose item is on its way into an offer
     private final Map<UUID, Set<Integer>> beingOffered = new HashMap<>();
 
+    // the other profiles a player was told about since they came or changed profile
+    private final Map<UUID, Set<UUID>> toldElsewhere = new HashMap<>();
+
     public TradeListener(RoyalTradePlugin plugin) {
         this.plugin = plugin;
     }
@@ -272,6 +275,7 @@ public final class TradeListener implements Listener {
         TradeSession session = plugin.trades().sessionOf(event.getPlayer());
         awaitingCoins.remove(event.getPlayer().getUniqueId());
         expectedClose.remove(event.getPlayer().getUniqueId());
+        toldElsewhere.remove(event.getPlayer().getUniqueId());
         plugin.gui().forget(event.getPlayer());
         if (session != null && !session.finished()) {
             cancel(session, event.getPlayer(), false);
@@ -308,6 +312,7 @@ public final class TradeListener implements Listener {
     public void enterProfile(Player player) {
         plugin.trades().forgetRequests(player.getUniqueId());
         plugin.trades().entered(player);
+        toldElsewhere.remove(player.getUniqueId());
         boolean shared = plugin.sync() != null;
         if (!plugin.escrow().pendingFor(player.getUniqueId()).isEmpty()
                 || !shared && !plugin.escrow().waitingElsewhere(player.getUniqueId()).isEmpty()) {
@@ -316,9 +321,22 @@ public final class TradeListener implements Listener {
         if (shared) {
             plugin.sync().sync(reached -> {
                 if (Bukkit.getPlayer(player.getUniqueId()) == player) {
-                    tellElsewhere(plugin, player, false);
+                    waitsElsewhere(player.getUniqueId());
                 }
             });
+        }
+    }
+
+    /**
+     * Tells the player once. What they left on another server can take a moment to get into the shared database, so
+     * this may be some time after they came.
+     */
+    public void waitsElsewhere(UUID id) {
+        Player player = Bukkit.getPlayer(id);
+        Set<UUID> waiting = plugin.waitingElsewhere(id);
+        if (player != null && plugin.profiles().profileLoaded(player)
+                && toldElsewhere.computeIfAbsent(id, k -> new HashSet<>()).addAll(waiting)) {
+            tellElsewhere(plugin, player, false);
         }
     }
 
